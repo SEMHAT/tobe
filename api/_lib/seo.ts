@@ -71,6 +71,44 @@ const absolute = (u: string | null) => (!u ? DEFAULT_IMAGE : /^https?:\/\//.test
 export const dateFr = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lome" }).format(new Date(iso));
 
+/** Heure de Lomé, « 20 h » ou « 20 h 30 ». */
+export const heureFr = (iso: string) => {
+  const [h, m] = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lome" }).format(new Date(iso)).split(":");
+  return `${Number(h)} h${m && m !== "00" ? ` ${m}` : ""}`;
+};
+
+/** Titre de 60 caractères au plus : on prend la première version qui tient, sinon on coupe la plus courte. */
+export const fitTitle = (...versions: string[]) => versions.find((v) => v.length <= 60) ?? clip(versions[versions.length - 1], 60);
+
+/** L'entreprise ELEDJI SARL U, telle que décrite sur eledji.com (même @id : Google relie les deux sites). */
+export const ELEDJI_ORG = { "@type": "Organization", "@id": "https://eledji.com/#organisation", name: "ELEDJI", legalName: "ELEDJI SARL U", url: "https://eledji.com" } as const;
+
+/** Fil d'Ariane : données structurées + liens visibles. Le dernier élément est la page elle-même. */
+export function breadcrumb(items: Array<[name: string, path: string]>) {
+  const all: Array<[string, string]> = [["Accueil", "/"], ...items];
+  return {
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: all.map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE}${p}` })),
+    },
+    html: `<nav aria-label="Fil d'Ariane">${all.map(([name, p], i) => (i === all.length - 1 ? esc(name) : `<a href="${esc(p)}">${esc(name)}</a>`)).join(" › ")}</nav>`,
+  };
+}
+
+/** La page dans le site ToBe, publiée par ToBe (elle-même marque d'ELEDJI SARL U). */
+const webPage = (type: string, path: string, name: string, description: string) => ({
+  "@context": "https://schema.org",
+  "@type": type,
+  "@id": `${SITE}${path}#page`,
+  url: `${SITE}${path}`,
+  name,
+  description,
+  inLanguage: "fr",
+  isPartOf: { "@type": "WebSite", "@id": `${SITE}/#site`, name: BRAND, url: `${SITE}/` },
+  publisher: { "@type": "Organization", "@id": `${SITE}/#org`, name: BRAND, parentOrganization: ELEDJI_ORG },
+});
+
 const soldOut = (e: SeoEvent) => e.access === "paid" && e.ticketTypes.length > 0 && e.ticketTypes.every((t) => !!t.quota && (t.sold ?? 0) >= t.quota);
 
 const priceFrom = (e: SeoEvent) => (e.access === "paid" && e.ticketTypes.length ? Math.min(...e.ticketTypes.map((t) => t.price)) : 0);
@@ -118,8 +156,9 @@ export function explorerMeta(upcoming: SeoEvent[]): PageMeta {
         name: "Événements à venir à Lomé",
         itemListElement: upcoming.slice(0, 50).map((e, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/evenement/${e.slug}`, name: e.title })),
       },
+      breadcrumb([["Rechercher un événement", "/explorer"]]).jsonLd,
     ],
-    body: `<main><h1>Rechercher un événement à Lomé</h1><p>Concerts, soirées, conférences, concours, festivals : cherchez un événement par date, catégorie ou prix. L'agenda complet est sur la page <a href="/evenements-a-lome">Événements à Lomé</a>.</p>${eventList(upcoming)}${navLinks}</main>`,
+    body: `<main>${breadcrumb([["Rechercher un événement", "/explorer"]]).html}<h1>Rechercher un événement à Lomé</h1><p>Concerts, soirées, conférences, concours, festivals : cherchez un événement par date, catégorie ou prix. L'agenda complet est sur la page <a href="/evenements-a-lome">Événements à Lomé</a>.</p>${eventList(upcoming)}${navLinks}</main>`,
   };
 }
 
@@ -186,8 +225,9 @@ export function lomeMeta(upcoming: SeoEvent[], now = new Date()): PageMeta {
         "@type": "FAQPage",
         mainEntity: faq.map(([q, r]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: r } })),
       },
+      breadcrumb([[LOME.h1, "/evenements-a-lome"]]).jsonLd,
     ],
-    body: `<main><h1>${esc(LOME.h1)}</h1><p>${esc(LOME.intro)}</p>${
+    body: `<main>${breadcrumb([[LOME.h1, "/evenements-a-lome"]]).html}<h1>${esc(LOME.h1)}</h1><p>${esc(LOME.intro)}</p>${
       upcoming.length
         ? bloc("Ce week-end à Lomé", p.weekend) + bloc("Cette semaine", p.semaine) + bloc("Ce mois-ci", p.mois) + bloc("Plus tard", p.plusTard)
         : eventList([])
@@ -202,7 +242,7 @@ const ORG_LD = {
       "@type": "WebSite",
       "@id": `${SITE}/#site`,
       name: BRAND,
-      alternateName: ["ToBe", "ToBe by ELEDJI"],
+      alternateName: ["ToBe", "ToBe Event", "ToBe Events", "ToBe Événements", "ToBe by ELEDJI"],
       url: `${SITE}/`,
       inLanguage: "fr",
       publisher: { "@id": `${SITE}/#org` },
@@ -211,24 +251,35 @@ const ORG_LD = {
       "@type": "Organization",
       "@id": `${SITE}/#org`,
       name: BRAND,
-      alternateName: "ToBe",
+      alternateName: ["ToBe", "ToBe Event", "ToBe Events", "ToBe Événements", "ToBe by ELEDJI"],
       url: `${SITE}/`,
       logo: `${SITE}/icon-512.png`,
       description: "Plateforme et agence des événements de Lomé : agenda, billetterie Mobile Money, votes, cagnottes, galeries photo, et organisation complète d'événements.",
       slogan: "We bring events to life.",
       areaServed: { "@type": "Country", name: "Togo" },
       address: { "@type": "PostalAddress", addressLocality: "Lomé", addressCountry: "TG" },
-      parentOrganization: { "@type": "Organization", name: "ELEDJI SARL U", alternateName: "ELEDJI", url: "https://eledji.com/entreprise" },
+      knowsAbout: ["Événements à Lomé", "Billetterie Mobile Money", "Organisation d'événements", "Concerts au Togo", "Festivals au Togo"],
+      parentOrganization: ELEDJI_ORG,
     },
   ],
 };
+
+const HOME_SECTIONS = [
+  ["Réserver ses places", "Choisissez votre billet et réservez votre place en quelques secondes, avec le Mobile Money (Moov Money, Mixx by Yas). Votre billet à QR code reste disponible sur votre téléphone, même sans connexion, et se scanne à l'entrée."],
+  ["Voter pour ses candidats", "Miss, concours de talents, élections de quartier : votez gratuitement ou avec des packs de votes, suivez les résultats et consultez le certificat de transparence de chaque vote."],
+  ["Contribuer aux cagnottes", "Mariages, anniversaires, projets d'associations : contribuez en Mobile Money depuis le Togo, ou par carte depuis l'étranger, et laissez un mot dans le livre d'or."],
+  ["Retrouver ses photos grâce à son visage", "Avec le Pass ToBe, vous retrouvez les photos de l'événement où vous apparaissez. L'empreinte de votre visage est calculée sur votre téléphone et vous êtes prévenu quand une nouvelle galerie vous contient."],
+  ["Publier ou confier son événement", "Les organisateurs publient leur événement gratuitement en 2 minutes, vendent leurs billets et scannent les entrées. L'agence ToBe peut aussi prendre en charge toute l'organisation."],
+]
+  .map(([t, p]) => `<h2>${esc(t)}</h2><p>${esc(p)}</p>`)
+  .join("") + `<p>ToBe est une marque d'<a href="https://eledji.com/entreprise">ELEDJI SARL U</a>, entreprise togolaise basée à Lomé.</p>`;
 
 /** Page d'accueil : les prochains événements en liens lisibles par Google et Bing. */
 export function homeMeta(upcoming: SeoEvent[]): PageMeta {
   return {
     status: 200,
-    title: "ToBe Lomé : événements à Lomé, billets Mobile Money, votes et photos",
-    description: "Que faire à Lomé ? Concerts, soirées, conférences, festivals : réservez vos places en Mobile Money, votez, contribuez aux cagnottes et retrouvez vos photos grâce à votre visage.",
+    title: "ToBe Lomé : événements à Lomé, billets et photos",
+    description: "Que faire à Lomé ? Concerts, soirées, festivals : réservez en Mobile Money, votez, contribuez aux cagnottes et retrouvez vos photos par votre visage.",
     canonical: `${SITE}/`,
     image: DEFAULT_IMAGE,
     robots: null,
@@ -236,19 +287,48 @@ export function homeMeta(upcoming: SeoEvent[]): PageMeta {
       ORG_LD,
       { "@context": "https://schema.org", "@type": "ItemList", name: "Prochains événements à Lomé", itemListElement: upcoming.slice(0, 30).map((e, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/evenement/${e.slug}`, name: e.title })) },
     ],
-    body: `<main><h1>ToBe Lomé — les événements de Lomé</h1><p>Découvrez les concerts, soirées, conférences, concours et festivals de Lomé et du Togo. Réservez vos places en Mobile Money (Moov, Mixx), votez pour vos candidats, contribuez aux cagnottes et retrouvez vos photos d'événement grâce à votre visage.</p><h2>Prochains événements</h2>${eventList(upcoming.slice(0, 30))}<p><a href="/creer">Publier un événement gratuitement</a></p>${navLinks}</main>`,
+    body: `<main><h1>ToBe Lomé — les événements de Lomé</h1><p>ToBe Lomé (aussi appelé ToBe Event ou ToBe Événements) est la plateforme et l'agence des événements de Lomé. Découvrez les concerts, soirées, conférences, concours et festivals de Lomé et du Togo. Réservez vos places en Mobile Money (Moov, Mixx), votez pour vos candidats, contribuez aux cagnottes et retrouvez vos photos d'événement grâce à votre visage.</p><h2>Prochains événements</h2>${eventList(upcoming.slice(0, 30))}<p><a href="/evenements-a-lome">Tout l'agenda des événements à Lomé</a> · <a href="/creer">Publier un événement gratuitement</a></p>${HOME_SECTIONS}${navLinks}</main>`,
   };
 }
 
 /** Pages d'information (contenu fixe). */
+const INFO_SECTIONS: Record<"observatoire" | "securite" | "confidentialite", Array<[string, string]>> = {
+  observatoire: [
+    ["Ce que mesure l'observatoire", "Le nombre d'événements publiés chaque mois, leur répartition par type (concerts, soirées, conférences, concours, festivals, cultes, sport), par ville et par jour de la semaine, le nombre de billets émis et le prix moyen d'entrée."],
+    ["D'où viennent les chiffres", "Des événements publics publiés sur ToBe par les organisateurs de Lomé et du Togo. Les chiffres sont agrégés : aucun nom, aucun numéro, aucune donnée personnelle n'est publiée."],
+    ["Réutiliser les données", "Journalistes, étudiants, institutions, organisateurs : les chiffres sont libres de réutilisation."],
+  ],
+  securite: [
+    ["Des organisateurs vérifiés", "Avant de vendre des billets, l'organisateur fait vérifier son identité par l'équipe ToBe. Les événements signalés sont contrôlés, avec preuves à l'appui, et retirés si besoin."],
+    ["Votre argent est protégé", "L'argent des billets est gardé jusqu'à 24 heures après l'événement. Si l'événement est annulé, les billets achetés en ligne sont remboursés automatiquement."],
+    ["Un billet impossible à copier", "Le QR code de votre billet change toutes les 30 secondes : une capture d'écran ne permet pas d'entrer à votre place. Le billet reste lisible même sans connexion internet."],
+  ],
+  confidentialite: [
+    ["Votre visage reste sur votre téléphone", "Pour le Pass ToBe, l'empreinte de votre visage est calculée dans votre navigateur. Le selfie ne quitte pas votre téléphone : seule une suite de 128 nombres est envoyée, avec votre accord."],
+    ["Vous gardez la main", "Vous pouvez choisir de ne jamais apparaître dans les résultats, demander le retrait d'une photo et effacer vos données à tout moment. Sans usage pendant 12 mois, l'empreinte est effacée automatiquement."],
+    ["Le cadre légal", "ToBe applique la loi togolaise n° 2019-014 relative à la protection des données à caractère personnel. ToBe est une marque d'ELEDJI SARL U, à Lomé."],
+  ],
+};
+
 export function infoMeta(page: "observatoire" | "securite" | "confidentialite"): PageMeta {
   const pages = {
-    observatoire: ["Observatoire des événements au Togo : chiffres et tendances | ToBe Lomé", "Combien d'événements à Lomé, quels jours, quels types, combien de billets ? Les chiffres ouverts de la vie culturelle au Togo, mis à jour en continu.", "Observatoire des événements au Togo", "Les chiffres de la vie culturelle de Lomé et du Togo : événements par mois, par type, par ville et par jour, billets émis, prix moyen. Données agrégées, sans aucune donnée personnelle, libres de réutilisation."],
-    securite: ["Acheter ses billets en toute sécurité à Lomé | ToBe Lomé", "Organisateurs vérifiés, événements contrôlés, argent gardé jusqu'après l'événement, remboursement si annulation, QR anti-capture : comment ToBe protège vos achats.", "Payer en toute sécurité sur ToBe", "Organisateurs vérifiés par l'équipe, événements contrôlés avec preuves, argent des billets gardé jusqu'à 24 h après l'événement, remboursement automatique en cas d'annulation, QR code qui change toutes les 30 secondes."],
-    confidentialite: ["Vos données et votre visage : ce que fait ToBe | ToBe Lomé", "Empreinte du visage calculée sur votre téléphone, accord obligatoire, effacement automatique, retrait des photos : la protection des données sur ToBe (loi togolaise 2019-014).", "Vos photos, votre visage, vos règles", "ToBe applique la loi togolaise n° 2019-014 sur les données personnelles : empreinte du visage avec accord, effacée après 12 mois sans usage, retrait des photos, visages des proches avec leur accord."],
+    observatoire: ["Observatoire des événements au Togo | ToBe Lomé", "Combien d'événements à Lomé, quels jours, quels types, combien de billets ? Les chiffres ouverts de la vie culturelle au Togo, mis à jour en continu.", "Observatoire des événements au Togo", "Les chiffres de la vie culturelle de Lomé et du Togo : événements par mois, par type, par ville et par jour, billets émis, prix moyen. Données agrégées, sans aucune donnée personnelle, libres de réutilisation."],
+    securite: ["Acheter ses billets en toute sécurité à Lomé | ToBe Lomé", "Organisateurs vérifiés, argent gardé jusqu'après l'événement, remboursement si annulation, QR anti-capture : comment ToBe protège vos achats.", "Payer en toute sécurité sur ToBe", "Organisateurs vérifiés par l'équipe, événements contrôlés avec preuves, argent des billets gardé jusqu'à 24 h après l'événement, remboursement automatique en cas d'annulation, QR code qui change toutes les 30 secondes."],
+    confidentialite: ["Vos données et votre visage : ce que fait ToBe | ToBe Lomé", "Empreinte du visage calculée sur votre téléphone, accord obligatoire, effacement automatique, retrait des photos : vos données sur ToBe (loi 2019-014).", "Vos photos, votre visage, vos règles", "ToBe applique la loi togolaise n° 2019-014 sur les données personnelles : empreinte du visage avec accord, effacée après 12 mois sans usage, retrait des photos, visages des proches avec leur accord."],
   } as const;
   const [title, description, h1, text] = pages[page];
-  return { status: 200, title, description, canonical: `${SITE}/${page}`, image: DEFAULT_IMAGE, robots: null, jsonLd: [], body: `<main><h1>${esc(h1)}</h1><p>${esc(text)}</p>${navLinks}</main>` };
+  const fil = breadcrumb([[h1, `/${page}`]]);
+  const sections = INFO_SECTIONS[page].map(([t, p]) => `<h2>${esc(t)}</h2><p>${esc(p)}</p>`).join("");
+  return {
+    status: 200,
+    title,
+    description,
+    canonical: `${SITE}/${page}`,
+    image: DEFAULT_IMAGE,
+    robots: null,
+    jsonLd: [webPage(page === "observatoire" ? "CollectionPage" : "WebPage", `/${page}`, h1, description), fil.jsonLd],
+    body: `<main>${fil.html}<h1>${esc(h1)}</h1><p>${esc(text)}</p>${sections}${navLinks}</main>`,
+  };
 }
 
 /** Agence : ToBe organise l'événement du client (page /organiser). */
@@ -262,6 +342,7 @@ export const AGENCY = {
 
 export function agencyMeta(): PageMeta {
   const url = `${SITE}/organiser`;
+  const fil = breadcrumb([[AGENCY.h1, "/organiser"]]);
   return {
     status: 200,
     title: AGENCY.title,
@@ -278,26 +359,62 @@ export function agencyMeta(): PageMeta {
         serviceType: "Organisation d'événements",
         url,
         description: AGENCY.description,
-        provider: { "@id": `${SITE}/#org` },
+        provider: { "@type": "Organization", "@id": `${SITE}/#org`, name: BRAND, url: `${SITE}/`, parentOrganization: ELEDJI_ORG },
         areaServed: { "@type": "City", name: "Lomé" },
         hasOfferCatalog: { "@type": "OfferCatalog", name: "Services de l'agence ToBe", itemListElement: AGENCY.services.map((s) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: s } })) },
       },
+      fil.jsonLd,
     ],
-    body: `<main><h1>${esc(AGENCY.h1)}</h1><p>${esc(AGENCY.text)}</p><ul>${AGENCY.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><p><a href="/organiser">Demander un devis</a></p>${navLinks}</main>`,
+    body: `<main>${fil.html}<h1>${esc(AGENCY.h1)}</h1><p>${esc(AGENCY.text)}</p><ul>${AGENCY.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><p><a href="/organiser">Demander un devis</a></p>${navLinks}</main>`,
   };
 }
 
-export function providersMeta(): PageMeta {
+/** Le strict nécessaire d'un prestataire validé (jamais son téléphone ni son e-mail). */
+export interface SeoProvider {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  name: string;
+  category: string;
+  city: string;
+  certified: boolean;
+  bio: string;
+}
+
+export const PROVIDER_CATEGORIES: Record<string, string> = {
+  mc: "Maîtres de cérémonie",
+  son: "Sonorisation, DJ et lumière",
+  photo: "Photographes et vidéastes",
+  deco: "Décoration",
+  traiteur: "Traiteurs",
+  securite: "Sécurité",
+  costume: "Costumes et tenues",
+  logistique: "Logistique",
+};
+
+export function providersMeta(providers: SeoProvider[] = []): PageMeta {
+  const title = "Prestataires événementiels à Lomé : DJ, déco, photo | ToBe";
+  const description = "Trouvez les prestataires de votre événement à Lomé : maîtres de cérémonie, sono, photographes, décorateurs, traiteurs, sécurité. Demandez un devis sur ToBe.";
+  const fil = breadcrumb([["Prestataires événementiels", "/prestataires"]]);
+  const valides = providers.filter((p) => p.status === "approved");
+  const sections = Object.entries(PROVIDER_CATEGORIES)
+    .map(([k, label]) => {
+      const list = valides.filter((p) => p.category === k);
+      return `<h2>${esc(label)} à Lomé</h2>${
+        list.length
+          ? `<ul>${list.map((p) => `<li><strong>${esc(p.name)}</strong>${p.certified ? " (Certifié ToBe)" : ""} — ${esc(p.city || "Lomé")}${p.bio ? `. ${esc(clip(p.bio, 160))}` : ""}</li>`).join("")}</ul>`
+          : "<p>Aucun prestataire validé dans cette catégorie pour le moment.</p>"
+      }`;
+    })
+    .join("");
   return {
     status: 200,
-    title: "Prestataires événementiels à Lomé : DJ, photo, déco, traiteur | ToBe Lomé",
-    description:
-      "Trouvez les prestataires de votre événement à Lomé : maîtres de cérémonie, sono, photographes, décorateurs, traiteurs, sécurité. Demandez un devis sur ToBe.",
+    title,
+    description,
     canonical: `${SITE}/prestataires`,
     image: DEFAULT_IMAGE,
     robots: null,
-    jsonLd: [],
-    body: `<main><h1>Prestataires événementiels à Lomé</h1><p>Maîtres de cérémonie, sonorisation, photographes, décoration, traiteurs, sécurité, costumes et logistique : comparez les prestataires certifiés ToBe et demandez un devis.</p>${navLinks}</main>`,
+    jsonLd: [webPage("CollectionPage", "/prestataires", "Prestataires événementiels à Lomé", description), fil.jsonLd],
+    body: `<main>${fil.html}<h1>Prestataires événementiels à Lomé</h1><p>Maîtres de cérémonie, sonorisation, photographes, décoration, traiteurs, sécurité, costumes et logistique : comparez les prestataires de Lomé, repérez le badge « Certifié ToBe » et demandez un devis directement sur ToBe. Vous êtes prestataire ? Inscrivez-vous pour recevoir des demandes d'organisateurs.</p>${sections}<p>Vous préférez déléguer ? <a href="/organiser">L'agence ToBe organise votre événement</a> avec ses prestataires.</p>${navLinks}</main>`,
   };
 }
 
@@ -335,11 +452,13 @@ export function eventJsonLd(e: SeoEvent) {
           },
         }
       : {}),
-    organizer: { "@type": "Organization", name: e.organizerName, url: SITE },
+    organizer: { "@type": "Organization", name: e.organizerName },
+    inLanguage: "fr",
   };
 }
 
-export function eventMeta(e: SeoEvent): PageMeta {
+/** Page d'un événement. `others` : les prochains événements publics, pour proposer d'autres sorties (liens internes). */
+export function eventMeta(e: SeoEvent, others: SeoEvent[] = [], now = new Date()): PageMeta {
   const url = `${SITE}/evenement/${e.slug}`;
   // Un événement privé ne révèle ni son titre ni son contenu.
   if (e.visibility === "private") {
@@ -356,6 +475,15 @@ export function eventMeta(e: SeoEvent): PageMeta {
   }
   const price = priceFrom(e);
   const when = dateFr(e.startsAt);
+  const ville = e.city || "Lomé";
+  const annule = e.cancelledAt ? "Annulé · " : "";
+  const passe = !isUpcoming(e, now);
+  const fil = breadcrumb([["Événements à Lomé", "/evenements-a-lome"], [e.title, `/evenement/${e.slug}`]]);
+  // Même ville d'abord, puis les autres ; jamais l'événement lui-même.
+  const autres = others
+    .filter((o) => o.id !== e.id && isListed(o) && !o.cancelledAt)
+    .sort((a, b) => Number((b.city || "Lomé") === ville) - Number((a.city || "Lomé") === ville))
+    .slice(0, 6);
   const priceText = e.cancelledAt
     ? `Événement annulé${e.cancelReason ? ` : ${e.cancelReason}` : ""}. Les billets achetés en ligne sont remboursés.`
     : e.access === "invite"
@@ -367,14 +495,27 @@ export function eventMeta(e: SeoEvent): PageMeta {
           : `Places dès ${price.toLocaleString("fr-FR")} FCFA.`;
   return {
     status: 200,
-    title: clip(`${e.cancelledAt ? "Annulé · " : ""}${e.title} · ${e.venue}, ${e.city || "Lomé"} | ${BRAND}`, 70),
+    title: fitTitle(
+      `${annule}${e.title} · ${e.venue}, ${ville} | ToBe`,
+      `${annule}${e.title} à ${ville} | ${BRAND}`,
+      `${annule}${e.title} à ${ville} | ToBe`,
+      `${annule}${e.title} | ToBe`,
+    ),
     description: clip(`${e.title} — ${when} à ${e.venue}, ${e.city || "Lomé"}. ${priceText} ${e.description}`, 158),
     canonical: url,
     image: absolute(e.cover),
     // Non listé : accessible par lien, mais jamais dans Google.
     robots: e.visibility === "unlisted" || e.moderation ? "noindex" : null,
-    jsonLd: isListed(e) ? [eventJsonLd(e)] : [],
-    body: `<main><article><h1>${esc(e.title)}</h1><p>${esc(CATEGORIES[e.category] ?? "Événement")} · ${esc(when)} · ${esc(e.venue)}, ${esc(e.city || "Lomé")}</p><p>${esc(priceText)} Organisé par ${esc(e.organizerName)}.</p><p>${esc(clip(e.description, 1200))}</p>${(e.access === "free" || e.access === "paid") && !e.cancelledAt ? `<p><a href="/evenement/${encodeURIComponent(e.slug)}/billets">Réserver ma place</a></p>` : ""}</article>${navLinks}</main>`,
+    jsonLd: isListed(e) ? [eventJsonLd(e), fil.jsonLd] : [],
+    body: `<main>${fil.html}<article><h1>${esc(e.title)}</h1><p>${esc(CATEGORIES[e.category] ?? "Événement")} · ${esc(when)} · ${esc(e.venue)}, ${esc(ville)}</p>${
+      passe && !e.cancelledAt ? `<p>Cet événement a eu lieu le ${esc(when)}.</p>` : ""
+    }<h2>Infos pratiques</h2><ul><li>Date : ${esc(when)}, à ${esc(heureFr(e.startsAt))}${e.endsAt ? ` (fin : ${esc(dateFr(e.endsAt) === when ? heureFr(e.endsAt) : `${dateFr(e.endsAt)}, ${heureFr(e.endsAt)}`)})` : ""}</li><li>Lieu : ${esc(e.venue)}, ${esc(ville)}</li><li>Entrée : ${esc(priceText)}</li><li>Organisateur : ${esc(e.organizerName)}</li><li>Catégorie : ${esc(CATEGORIES[e.category] ?? "Événement")}</li></ul><h2>À propos de ${esc(e.title)}</h2><p>${esc(clip(e.description, 2000))}</p>${
+      (e.access === "free" || e.access === "paid") && !e.cancelledAt && !passe
+        ? `<h2>Réserver sa place</h2><p>Réservez sur ToBe en quelques secondes : votre billet à QR code arrive sur votre téléphone et se présente à l'entrée. <a href="/evenement/${encodeURIComponent(e.slug)}/billets">Réserver ma place</a></p>`
+        : ""
+    }</article>${
+      autres.length ? `<section><h2>Autres événements à venir</h2>${eventList(autres)}<p><a href="/evenements-a-lome">Tout l'agenda des événements à Lomé</a></p></section>` : ""
+    }${navLinks}</main>`,
   };
 }
 
