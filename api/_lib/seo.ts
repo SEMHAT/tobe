@@ -242,7 +242,7 @@ const ORG_LD = {
       "@type": "WebSite",
       "@id": `${SITE}/#site`,
       name: BRAND,
-      alternateName: ["ToBe", "ToBe by ELEDJI"],
+      alternateName: ["ToBe", "ToBe Event", "ToBe Events", "ToBe Événements", "ToBe by ELEDJI"],
       url: `${SITE}/`,
       inLanguage: "fr",
       publisher: { "@id": `${SITE}/#org` },
@@ -251,7 +251,7 @@ const ORG_LD = {
       "@type": "Organization",
       "@id": `${SITE}/#org`,
       name: BRAND,
-      alternateName: "ToBe",
+      alternateName: ["ToBe", "ToBe Event", "ToBe Events", "ToBe Événements", "ToBe by ELEDJI"],
       url: `${SITE}/`,
       logo: `${SITE}/icon-512.png`,
       description: "Plateforme et agence des événements de Lomé : agenda, billetterie Mobile Money, votes, cagnottes, galeries photo, et organisation complète d'événements.",
@@ -287,7 +287,7 @@ export function homeMeta(upcoming: SeoEvent[]): PageMeta {
       ORG_LD,
       { "@context": "https://schema.org", "@type": "ItemList", name: "Prochains événements à Lomé", itemListElement: upcoming.slice(0, 30).map((e, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/evenement/${e.slug}`, name: e.title })) },
     ],
-    body: `<main><h1>ToBe Lomé — les événements de Lomé</h1><p>Découvrez les concerts, soirées, conférences, concours et festivals de Lomé et du Togo. Réservez vos places en Mobile Money (Moov, Mixx), votez pour vos candidats, contribuez aux cagnottes et retrouvez vos photos d'événement grâce à votre visage.</p><h2>Prochains événements</h2>${eventList(upcoming.slice(0, 30))}<p><a href="/evenements-a-lome">Tout l'agenda des événements à Lomé</a> · <a href="/creer">Publier un événement gratuitement</a></p>${HOME_SECTIONS}${navLinks}</main>`,
+    body: `<main><h1>ToBe Lomé — les événements de Lomé</h1><p>ToBe Lomé (aussi appelé ToBe Event ou ToBe Événements) est la plateforme et l'agence des événements de Lomé. Découvrez les concerts, soirées, conférences, concours et festivals de Lomé et du Togo. Réservez vos places en Mobile Money (Moov, Mixx), votez pour vos candidats, contribuez aux cagnottes et retrouvez vos photos d'événement grâce à votre visage.</p><h2>Prochains événements</h2>${eventList(upcoming.slice(0, 30))}<p><a href="/evenements-a-lome">Tout l'agenda des événements à Lomé</a> · <a href="/creer">Publier un événement gratuitement</a></p>${HOME_SECTIONS}${navLinks}</main>`,
   };
 }
 
