@@ -1,5 +1,5 @@
 // Lectures en base pour le référencement (aucune écriture). Le pool est injecté : testable avec PGlite.
-import { SITE, agencyMeta, lomeMeta, cagnotteMeta, contestMeta, eventMeta, explorerMeta, homeMeta, infoMeta, isListed, isUpcoming, notFoundMeta, providersMeta, sitemap, type PageMeta, type SeoCagnotte, type SeoContest, type SeoEvent } from "./seo.js";
+import { SITE, agencyMeta, lomeMeta, cagnotteMeta, contestMeta, eventMeta, explorerMeta, homeMeta, infoMeta, isListed, isUpcoming, notFoundMeta, providersMeta, sitemap, type PageMeta, type SeoCagnotte, type SeoContest, type SeoEvent, type SeoProvider } from "./seo.js";
 import { ensureSchema, type PgPool } from "./store.js";
 
 export function seoQueries(pool: PgPool) {
@@ -36,12 +36,17 @@ export function seoQueries(pool: PgPool) {
     if (parts.length === 1 && parts[0] === "explorer") return explorerMeta(await upcoming());
     if (parts.length === 1 && parts[0] === "evenements-a-lome") return lomeMeta(await upcoming());
     if (parts.length === 1 && (parts[0] === "observatoire" || parts[0] === "securite" || parts[0] === "confidentialite")) return infoMeta(parts[0]);
-    if (parts.length === 1 && parts[0] === "prestataires") return providersMeta();
+    if (parts.length === 1 && parts[0] === "prestataires") {
+      const rows = await q<SeoProvider>("SELECT data, updated_at FROM docs WHERE collection = 'providers' AND data->>'status' = 'approved'");
+      return providersMeta(rows.map((r) => r.data).sort((a, b) => Number(b.certified) - Number(a.certified) || a.name.localeCompare(b.name, "fr")));
+    }
     if (parts.length === 1 && parts[0] === "organiser") return agencyMeta();
     if (parts.length === 2 && parts[0] === "evenement") {
       const e = await one<SeoEvent>("events", parts[1], true);
       // Retiré par ToBe : la page disparaît de Google comme si elle était supprimée.
-      return e && e.moderation !== "suspended" ? eventMeta(e) : notFoundMeta();
+      if (!e || e.moderation === "suspended") return notFoundMeta();
+      // Les autres sorties ne servent qu'aux pages visibles dans Google.
+      return eventMeta(e, isListed(e) ? await upcoming() : []);
     }
     if (parts.length === 2 && parts[0] === "vote") {
       const c = await one<SeoContest>("contests", parts[1]);

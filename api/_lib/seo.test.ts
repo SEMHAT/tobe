@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agencyMeta, lomeMeta, periodes, cagnotteMeta, contestMeta, eventMeta, explorerMeta, homeMeta, infoMeta, isUpcoming, notFoundMeta, render, sitemap, type SeoEvent } from "./seo.js";
+import { agencyMeta, lomeMeta, periodes, cagnotteMeta, contestMeta, eventMeta, explorerMeta, homeMeta, infoMeta, isUpcoming, notFoundMeta, providersMeta, render, sitemap, type SeoEvent } from "./seo.js";
 import { urlsAfter } from "./indexnow.js";
 
 const TEMPLATE = `<!doctype html><html lang="fr"><head>
@@ -44,7 +44,7 @@ test("événement public : titre, canonique, JSON-LD Event, contenu lisible, une
   assert.match(html, /<h1>Concert de Noël &lt;live&gt;<\/h1>/);
   assert.doesNotMatch(html, /<live>/);
   assert.match(html, /<script type="module" src="\/assets\/index-abc.js"><\/script>/, "le script de l'application est conservé");
-  assert.match(html, /<div id="root"><main><article>/);
+  assert.match(html, /<div id="root"><main><nav aria-label="Fil d'Ariane">.*<article><h1>/);
   assert.doesNotMatch(html, /<h1>Accueil<\/h1>/);
   assert.doesNotMatch(html, /name="robots"/);
 });
@@ -205,4 +205,56 @@ test("page Événements à Lomé : périodes, données, titre court", () => {
   assert.match(m.body, /<h1>Événements à Lomé<\/h1>/);
   assert.match(m.body, /Ce week-end à Lomé[\s\S]*Concert du samedi/);
   assert.match(JSON.stringify(m.jsonLd), /FAQPage/);
+});
+
+const AVANT = new Date("2026-12-01T00:00:00Z");
+
+test("titres de 60 caractères au plus, descriptions de 50 à 160, sur toutes les pages fixes", () => {
+  const pages = [homeMeta([ev()]), explorerMeta([ev()]), lomeMeta([ev()]), agencyMeta(), providersMeta(), infoMeta("observatoire"), infoMeta("securite"), infoMeta("confidentialite")];
+  for (const m of pages) {
+    assert.ok(m.title.length <= 60, `titre trop long (${m.title.length}) : ${m.title}`);
+    assert.ok(m.description.length >= 50 && m.description.length <= 160, `description (${m.description.length}) : ${m.description}`);
+    assert.equal((m.body.match(/<h1>/g) ?? []).length, 1, m.title);
+  }
+});
+
+test("titre d'événement : la version la plus complète qui tient en 60 caractères", () => {
+  assert.equal(eventMeta(ev({ title: "Concert", venue: "Palais des Congrès" })).title, "Concert · Palais des Congrès, Lomé | ToBe");
+  const long = eventMeta(ev({ title: "Rencontres B to B de la Foire internationale de Lomé", venue: "Centre Togo Expo 2000" })).title;
+  assert.ok(long.length <= 60, long);
+  assert.equal(long, "Rencontres B to B de la Foire internationale de Lomé | ToBe");
+  const tresLong = eventMeta(ev({ title: "Journée d'engagement patriotique et de participation citoyenne de la jeunesse togolaise" })).title;
+  assert.ok(tresLong.length <= 60, tresLong);
+});
+
+test("page d'événement : infos pratiques, fil d'Ariane et autres sorties (sans l'événement lui-même)", () => {
+  const autres = [ev({ id: "e2", slug: "soiree-gospel", title: "Soirée gospel" }), ev({ id: "e3", slug: "secret", title: "Privé", visibility: "private" }), ev()];
+  const m = eventMeta(ev(), autres, AVANT);
+  assert.match(m.body, /<h2>Infos pratiques<\/h2>/);
+  assert.match(m.body, /à 20 h</);
+  assert.match(m.body, /href="\/evenement\/soiree-gospel"/);
+  assert.doesNotMatch(m.body, /Privé/);
+  assert.equal((m.body.match(/href="\/evenement\/concert-de-noel"/g) ?? []).length, 0, "pas de lien vers soi-même");
+  assert.ok(m.jsonLd.some((j) => (j as { "@type"?: string })["@type"] === "BreadcrumbList"));
+  assert.match(m.body, /Réserver ma place/);
+});
+
+test("événement passé : signalé, sans bouton de réservation", () => {
+  const m = eventMeta(ev({ startsAt: "2026-01-10T20:00:00.000Z" }), [], AVANT);
+  assert.match(m.body, /Cet événement a eu lieu le/);
+  assert.doesNotMatch(m.body, /Réserver ma place/);
+});
+
+test("prestataires : seuls les validés, jamais de téléphone ni d'e-mail", () => {
+  const p = (o: object) => ({ id: "p", status: "approved" as const, name: "DJ Kossi", category: "son", city: "Lomé", certified: true, bio: "Sono et lumière.", phone: "+22890000000", email: "dj@example.com", ...o });
+  const m = providersMeta([p({}), p({ id: "q", name: "En attente", status: "pending" })] as never);
+  assert.match(m.body, /DJ Kossi<\/strong> \(Certifié ToBe\)/);
+  assert.doesNotMatch(m.body, /En attente|90000000|example\.com/);
+  assert.ok(m.jsonLd.length > 0);
+});
+
+test("ToBe est rattaché à l'entreprise ELEDJI SARL U décrite sur eledji.com", () => {
+  const html = JSON.stringify(homeMeta([]).jsonLd);
+  assert.match(html, /"parentOrganization":\{"@type":"Organization","@id":"https:\/\/eledji.com\/#organisation"/);
+  assert.match(html, /"legalName":"ELEDJI SARL U"/);
 });
