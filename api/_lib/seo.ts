@@ -339,7 +339,7 @@ export function eventJsonLd(e: SeoEvent) {
   };
 }
 
-export function eventMeta(e: SeoEvent): PageMeta {
+export function eventMeta(e: SeoEvent, autres: SeoEvent[] = []): PageMeta {
   const url = `${SITE}/evenement/${e.slug}`;
   // Un événement privé ne révèle ni son titre ni son contenu.
   if (e.visibility === "private") {
@@ -374,8 +374,41 @@ export function eventMeta(e: SeoEvent): PageMeta {
     // Non listé : accessible par lien, mais jamais dans Google.
     robots: e.visibility === "unlisted" || e.moderation ? "noindex" : null,
     jsonLd: isListed(e) ? [eventJsonLd(e)] : [],
-    body: `<main><article><h1>${esc(e.title)}</h1><p>${esc(CATEGORIES[e.category] ?? "Événement")} · ${esc(when)} · ${esc(e.venue)}, ${esc(e.city || "Lomé")}</p><p>${esc(priceText)} Organisé par ${esc(e.organizerName)}.</p><p>${esc(clip(e.description, 1200))}</p>${(e.access === "free" || e.access === "paid") && !e.cancelledAt ? `<p><a href="/evenement/${encodeURIComponent(e.slug)}/billets">Réserver ma place</a></p>` : ""}</article>${navLinks}</main>`,
+    body: eventBody(e, when, priceText, autres),
   };
+}
+
+const heureFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lome" }).format(new Date(iso)).replace(":", " h ");
+
+/**
+ * Contenu lu par Google : la fiche complète (infos pratiques, réservation, organisateur)
+ * et d'autres événements à Lomé, pour qu'une page à description courte ne soit pas prise pour une page vide.
+ */
+function eventBody(e: SeoEvent, when: string, priceText: string, autres: SeoEvent[]) {
+  const lieu = `${e.venue}, ${e.city || "Lomé"}`;
+  const categorie = CATEGORIES[e.category] ?? "Événement";
+  const passe = !isUpcoming(e);
+  const billetterie = (e.access === "free" || e.access === "paid") && !e.cancelledAt && !passe;
+  const infos: Array<[string, string]> = [
+    ["Date", `${when}, à ${heureFr(e.startsAt)}${e.endsAt ? ` (fin : ${dateFr(e.endsAt)} à ${heureFr(e.endsAt)})` : ""}`],
+    ["Lieu", lieu],
+    ["Catégorie", categorie],
+    ["Entrée", priceText],
+    ["Organisateur", e.organizerName],
+  ];
+  const suite = autres.filter((x) => x.slug !== e.slug).slice(0, 6);
+  return `<main><article><h1>${esc(e.title)}</h1>`
+    + `<p>${esc(categorie)} à ${esc(e.city || "Lomé")} · ${esc(when)} · ${esc(lieu)}</p>`
+    + (passe ? `<p>Cet événement a eu lieu. Retrouvez les prochains événements sur la page <a href="/evenements-a-lome">Événements à Lomé</a>.</p>` : "")
+    + `<h2>À propos de l'événement</h2><p>${esc(clip(e.description, 2000))}</p>`
+    + `<h2>Infos pratiques</h2><dl>${infos.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`
+    + (billetterie
+      ? `<h2>Réserver sa place</h2><p>${e.access === "free" ? "L'entrée est gratuite : réservez votre place en ligne pour recevoir votre billet avec QR code." : "Achetez votre billet en ligne en Mobile Money (Mixx by Yas, Moov Money) ou par carte. Le billet avec QR code arrive aussitôt sur votre téléphone et se présente à l'entrée."}</p><p><a href="/evenement/${encodeURIComponent(e.slug)}/billets">Réserver ma place pour ${esc(e.title)}</a></p>`
+      : "")
+    + `<p>Organisé par ${esc(e.organizerName)} et publié sur ToBe, l'agenda des événements de Lomé. <a href="/securite">Payer en sécurité</a> · <a href="/organiser">Organiser un événement</a>.</p>`
+    + `</article>`
+    + (suite.length ? `<section><h2>Autres événements à Lomé</h2>${eventList(suite)}<p><a href="/evenements-a-lome">Tout l'agenda des événements à Lomé</a></p></section>` : "")
+    + `${navLinks}</main>`;
 }
 
 export function contestMeta(c: SeoContest, e: SeoEvent | null): PageMeta {
