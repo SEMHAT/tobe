@@ -1,6 +1,15 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+# Lectures publiques dont les pages ont besoin pour s'afficher (Google exécute le JavaScript) :
+# sans elles, les pages événement s'affichent en « Erreur » pour Google (soft 404).
+Allow: /api/home
+Allow: /api/config
+Allow: /api/events
+Allow: /api/contests/
+Allow: /api/cagnottes/
+Allow: /api/providers
+Allow: /api/observatoire
 Disallow: /profil
 Disallow: /billets
 Disallow: /billet/
