@@ -21,6 +21,8 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.setHeader("cache-control", "no-store");
+  // Lisible par Google pour afficher les pages, jamais indexé comme une page.
+  res.setHeader("x-robots-tag", "noindex");
   res.end(JSON.stringify(body));
 }
 
