@@ -41,7 +41,7 @@ export function seoQueries(pool: PgPool) {
     if (parts.length === 2 && parts[0] === "evenement") {
       const e = await one<SeoEvent>("events", parts[1], true);
       // Retiré par ToBe : la page disparaît de Google comme si elle était supprimée.
-      return e && e.moderation !== "suspended" ? eventMeta(e) : notFoundMeta();
+      return e && e.moderation !== "suspended" ? eventMeta(e, isListed(e) ? await upcoming() : []) : notFoundMeta();
     }
     if (parts.length === 2 && parts[0] === "vote") {
       const c = await one<SeoContest>("contests", parts[1]);
