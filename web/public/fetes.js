@@ -191,7 +191,7 @@
     }
 
     /* ── Petit message de vœux, une seule fois pendant la période ── */
-    var cle = "eledji-fetes-2026-voeux";
+    var cle = "eledji-fetes-2026-offre";
     var vues = parseInt(ls.get(cle) || "0", 10) || 0;
     if (d.message && vues < 2) { // affiché au plus deux fois, jamais après l'avoir fermé
       setTimeout(function () {

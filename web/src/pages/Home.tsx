@@ -148,10 +148,22 @@ function MobileHome({ data, error, loading, reload }: { data: HomeData | null; e
           <div className="mt-1 text-xs text-muted">MC, déco, son, photo : trouvez ou rejoignez l'annuaire.</div>
         </Link>
       </div>
-      <Link to="/organiser" className="mx-5 mb-4 flex items-center justify-between gap-3 rounded-[20px] px-1 py-2 text-sm text-muted">
-        <span>Un mariage, un lancement, un concert ? <span className="font-semibold text-ink">On l'organise pour vous.</span></span>
-        <ChevronRight className="size-4 shrink-0 text-brand" />
-      </Link>
+      {Date.now() < Date.UTC(2027, 0, 13) ? (
+        // Offre des fêtes (jusqu'au 12 janvier 2027 inclus)
+        <Link to="/organiser" className="mx-5 mb-4 flex items-center gap-3 rounded-[20px] border-2 border-black bg-brand p-4 text-white shadow-[4px_4px_0_#000]">
+          <span className="shrink-0 rounded-xl border-2 border-black bg-[#F2A93B] px-2 py-1 font-display text-base font-black text-black">-10 %</span>
+          <span className="min-w-0 flex-1 text-sm leading-snug">
+            <span className="block font-display text-base font-bold">On organise vos fêtes.</span>
+            Mariage, fête d'entreprise, réveillon : -10 % jusqu'au 12 janvier.
+          </span>
+          <ChevronRight className="size-5 shrink-0" />
+        </Link>
+      ) : (
+        <Link to="/organiser" className="mx-5 mb-4 flex items-center justify-between gap-3 rounded-[20px] px-1 py-2 text-sm text-muted">
+          <span>Un mariage, un lancement, un concert ? <span className="font-semibold text-ink">On l'organise pour vous.</span></span>
+          <ChevronRight className="size-4 shrink-0 text-brand" />
+        </Link>
+      )}
     </div>
   );
 }
