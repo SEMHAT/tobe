@@ -164,7 +164,24 @@ export function QR({ value, size = 220, className }: { value: string; size?: num
 }
 
 /** Logo officiel ToBe (version blanche en mode sombre). */
+// Édition des fêtes du logo (bonnet, neige, étincelles) jusqu'au 12 janvier 2027 inclus.
+// Le dessin déborde du logo (bonnet au-dessus) : il est posé par-dessus, la place occupée ne change pas.
+const LOGO_FETES = Date.now() < Date.UTC(2027, 0, 13);
+
 export function Logo({ className, height = 28 }: { className?: string; height?: number }) {
+  if (LOGO_FETES) {
+    // Repère du dessin : 352×176, le logo d'origine (326×102) placé en (6, 66).
+    // Réduit à 85 % et calé en bas pour que le bonnet tienne dans les en-têtes.
+    const k = (height / 102) * 0.85;
+    const fete = { position: "absolute" as const, left: -6 * k, top: height - 168 * k, height: 176 * k, maxWidth: "none" };
+    return (
+      <span className={cx("relative inline-flex items-center", className)} aria-label="ToBe">
+        <img src="/logo.png" alt="" aria-hidden style={{ height, visibility: "hidden" }} className="w-auto" draggable={false} />
+        <img src="/logo-fetes.png" alt="ToBe" style={fete} className="pointer-events-none w-auto select-none dark:hidden" draggable={false} />
+        <img src="/logo-fetes-blanc.png" alt="ToBe" style={fete} className="pointer-events-none hidden w-auto select-none dark:block" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span className={cx("inline-flex items-center", className)} aria-label="ToBe">
       <img src="/logo.png" alt="ToBe" style={{ height }} className="w-auto select-none dark:hidden" draggable={false} />
