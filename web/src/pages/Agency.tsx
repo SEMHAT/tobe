@@ -27,6 +27,9 @@ const ETAPES: Array<[string, string]> = [
   ["Le bilan", "Photos et vidéos livrées, galerie avec Pass ToBe pour vos invités, et un bilan avec vous."],
 ];
 
+// Offre des fêtes : -10 % pour toute demande envoyée d'ici le 12 janvier 2027 inclus (Lomé = UTC).
+const OFFRE_FETES = Date.now() < Date.UTC(2027, 0, 13);
+
 export function Agency() {
   usePageMeta({
     title: "Organisation d'événements à Lomé",
@@ -54,7 +57,7 @@ export function Agency() {
         services: level === "carte" ? services : [],
         eventTitle: title.trim(),
         budget,
-        note: [date && `Date envisagée : ${date}`, note.trim()].filter(Boolean).join("\n"),
+        note: [OFFRE_FETES && "Offre des fêtes : -10 %", date && `Date envisagée : ${date}`, note.trim()].filter(Boolean).join("\n"),
         phone: phone || undefined,
       });
       setSent(true);
@@ -79,6 +82,14 @@ export function Agency() {
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/75">
             Sur ToBe, vous trouvez les événements de Lomé. Mais ToBe, c'est aussi une équipe qui organise le vôtre, de la première idée jusqu'au dernier invité.
           </p>
+          {OFFRE_FETES && (
+            <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[#F2A93B]/50 bg-white/5 p-3 pr-4">
+              <span className="shrink-0 rounded-xl border-2 border-black bg-[#F2A93B] px-2.5 py-1 font-display text-lg font-black text-black">-10 %</span>
+              <p className="text-sm leading-snug text-white/85">
+                <strong className="text-white">Offre des fêtes.</strong> Mariage, fête d'entreprise, arbre de Noël, réveillon : -10 % sur l'organisation pour toute demande envoyée d'ici le 12 janvier.
+              </p>
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap gap-3">
             <a href="#demande" className="flex h-12 items-center gap-2 rounded-full bg-white px-5 font-bold text-[#0b0b12]">
               Parler de mon événement <ArrowRight className="size-4" />
