@@ -1,0 +1,4 @@
+tobe.eledji.com {
+	encode zstd gzip
+	reverse_proxy tobe:8787
+}

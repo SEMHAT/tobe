@@ -1,0 +1,25 @@
+# ToBe + Caddy (certificat HTTPS automatique pour tobe.eledji.com).
+# Les secrets vont dans vm/.env (jamais commité) : voir vm/README.md.
+services:
+  tobe:
+    build:
+      context: ..
+      dockerfile: vm/Dockerfile
+    env_file: .env
+    restart: unless-stopped
+    mem_limit: 2g
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - tobe
+volumes:
+  caddy_data:
+  caddy_config:

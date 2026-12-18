@@ -9,3 +9,4 @@ web/public/models/
 .DS_Store
 test-results/
 screenshots-tmp/
+vm/.env
