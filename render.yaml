@@ -3,6 +3,7 @@ services:
   - type: web
     name: tobe
     runtime: docker
+    dockerfilePath: ./Dockerfile.serveur
     plan: starter
     healthCheckPath: /api/health
     disk:

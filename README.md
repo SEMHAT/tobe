@@ -64,10 +64,18 @@ Variables d'environnement :
 
 DNS chez Namecheap : CNAME `tobe` → Vercel ; enregistrements Resend (`resend._domainkey`, `rsend`, `send`, `_dmarc`). L'offre gratuite de Resend envoie 100 e-mails par jour (3 000 par mois).
 
+### Google Cloud Run (gratuit dans la limite de l'offre)
+Le `Dockerfile` à la racine construit la même application que sur Vercel (`api/handler.ts`, `api/seo.ts`,
+réécritures de `vercel.json` reprises dans `vm/server.ts`) en une image légère : le serveur est assemblé
+en un seul fichier, sans dépendances à installer, pour démarrer vite quand Cloud Run réveille le service.
+Cloud Run → Créer un service → « Déployer en continu depuis un dépôt » (GitHub, branche `main`,
+type Dockerfile, emplacement `/Dockerfile`), région `europe-west1`, accès public, port fourni par Cloud Run.
+Variables : les mêmes que sur Vercel (tableau ci-dessus). Nombre maximal d'instances : 2.
+
 ### Alternative — serveur (Docker)
 Une seule image Docker sert l'API et l'application :
 ```bash
-docker build -t tobe .
+docker build -f Dockerfile.serveur -t tobe .
 docker run -p 8787:8787 -v tobe-data:/data -e ADMIN_EMAILS=vous@exemple.com -e RESEND_API_KEY=re_xxx tobe
 ```
 Ou en un clic sur Render avec `render.yaml` (disque persistant inclus). Pointez ensuite `tobe.eledji.com` vers le service (CNAME). Variables : voir `server/.env.example`.
