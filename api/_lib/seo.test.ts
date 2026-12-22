@@ -206,3 +206,14 @@ test("page Événements à Lomé : périodes, données, titre court", () => {
   assert.match(m.body, /Ce week-end à Lomé[\s\S]*Concert du samedi/);
   assert.match(JSON.stringify(m.jsonLd), /FAQPage/);
 });
+
+test("coquille de l'application non indexée ; les pages publiques retirent ce noindex", async () => {
+  const { readFileSync } = await import("node:fs");
+  const coquille = readFileSync(new URL("../../web/index.html", import.meta.url), "utf8");
+  assert.match(coquille, /<meta name="robots" content="noindex" \/>/);
+  // Page publique (événement listé) : plus aucun noindex
+  assert.doesNotMatch(render(coquille, eventMeta(ev())), /noindex/);
+  // Page introuvable : un seul robots, le sien
+  const introuvable = render(coquille, notFoundMeta());
+  assert.equal(introuvable.match(/name="robots"/g)?.length, 1);
+});

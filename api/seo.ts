@@ -68,10 +68,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.setHeader("cache-control", meta.status === 200 ? "public, s-maxage=300, stale-while-revalidate=3600" : "public, s-maxage=60");
     return res.end(render(html, meta));
   } catch (e) {
-    // En cas de souci de base, l'application reste utilisable : gabarit d'origine, sans mise en cache.
+    // En cas de souci de base, l'application reste utilisable : gabarit d'origine, sans mise en cache,
+    // sans le « noindex » de la coquille (une panne passagère ne doit pas retirer la page de Google).
     console.error(e);
     res.statusCode = 200;
     res.setHeader("cache-control", "no-store");
-    return res.end(html);
+    return res.end(html.replace(/<meta\s+name="robots"[^>]*>\s*/gi, ""));
   }
 }
